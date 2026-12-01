@@ -15,6 +15,8 @@ trap 'rm -rf "$WORK"' EXIT
 
 git -C "$WORK" init -q -b main
 git -C "$WORK" remote add origin "$REPO"
+git -C "$WORK" config user.name "$(git config user.name || echo 'ClearPilot Release')"
+git -C "$WORK" config user.email "$(git config user.email || echo 'release@clearpilot.local')"
 cp "dist/${FILE}" "$WORK/"
 printf '{\n  "version": "%s",\n  "file": "%s"\n}\n' "$VERSION" "$FILE" > "$WORK/latest.json"
 git -C "$WORK" add -A
