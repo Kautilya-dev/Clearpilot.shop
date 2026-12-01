@@ -1,7 +1,7 @@
 /* ABOUT THIS FILE
  * Settings screen - a tabbed shell (Account/Answer Template/OpenAI/Styling/Behaviour/
  * Update) rendered by App.jsx. Each tab is its own component file; this file only owns tab
- * switching and the OpenAI API key form (small enough not to warrant its own file).
+ * switching and the server-managed AI connection notice.
  */
 import { useState, useEffect } from 'react'
 import AccountTab from './AccountTab'
@@ -13,57 +13,26 @@ import UpdateTab from './UpdateTab'
 const TABS = [
   { key: 'account', label: 'Account' },
   { key: 'template', label: 'Answer Template' },
-  { key: 'openai', label: 'OpenAI' },
+  { key: 'openai', label: 'AI Connection' },
   { key: 'styling', label: 'Styling' },
   { key: 'behaviour', label: 'Behaviour' },
   { key: 'update', label: 'Update' }
 ]
 
 function OpenAITab() {
-  const [apiKey, setApiKey] = useState('')
-  const [saved, setSaved] = useState(false)
-  const [show, setShow] = useState(false)
-
-  useEffect(() => {
-    window.clearpilot.getSettings().then((res) => setApiKey(res.settings?.openai?.apiKey || ''))
-  }, [])
-
-  async function handleSave() {
-    await window.clearpilot.saveSettings({ openai: { apiKey } })
-    setSaved(true)
-    setTimeout(() => setSaved(false), 2000)
-  }
-
   return (
     <div className="space-y-4">
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">OpenAI API Key</label>
+        <p className="block text-sm font-medium text-gray-700 mb-1">OpenAI Realtime</p>
         <p className="text-xs text-gray-500 mb-2">
-          Used directly by the desktop app for speaker/mic transcription via the Realtime API.
-          Never sent to the ClearPilot server.
+          ClearPilot securely requests a short-lived Realtime session token from the server when
+          you start Speaker or Mic mode. Your long-lived OpenAI API key is never stored in this
+          desktop app.
         </p>
-        <div className="flex gap-2">
-          <input
-            type={show ? 'text' : 'password'}
-            value={apiKey}
-            onChange={(e) => setApiKey(e.target.value)}
-            placeholder="sk-proj-..."
-            className="flex-1 border border-gray-300 rounded-md px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-purple-500"
-          />
-          <button
-            onClick={() => setShow((v) => !v)}
-            className="px-3 py-2 text-xs border border-gray-300 rounded-md text-gray-600 hover:bg-gray-50"
-          >
-            {show ? 'Hide' : 'Show'}
-          </button>
-        </div>
       </div>
-      <button
-        onClick={handleSave}
-        className="px-4 py-2 bg-purple-600 text-white text-sm rounded-md hover:bg-purple-700"
-      >
-        {saved ? 'Saved!' : 'Save'}
-      </button>
+      <div className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-xs text-green-800">
+        Secure server-managed connection enabled.
+      </div>
     </div>
   )
 }

@@ -35,7 +35,7 @@ async def mint_realtime_token(
 ):
     instructions = SPEAKER_INSTRUCTIONS if body.source == "speaker" else MIC_INSTRUCTIONS
     try:
-        result = await mint_ephemeral_token(instructions)
+        result = await mint_ephemeral_token(instructions, str(current_user.id))
     except httpx.HTTPStatusError as e:
         # Cloudflare (this app sits behind it in production) replaces any 502/503/504 from
         # the origin with its own generic error page, swallowing this detail entirely - use

@@ -11,14 +11,14 @@ no notion of "Copilot" vs "Prompter", it just reports what it heard/generated).
 */
 const WebSocket = require('ws')
 
-// gpt-realtime-2: hears audio, understands it, responds in text.
+// gpt-realtime-2.1: hears audio, understands it, responds in text.
 // This eliminates the transcribe-then-ask two-step — the model does both in one shot.
-const REALTIME_MODEL = 'gpt-realtime-2'
-const REALTIME_URL = `wss://api.openai.com/v1/realtime?model=${REALTIME_MODEL}`
+const REALTIME_MODEL = 'gpt-realtime-2.1'
 
 class RealtimeSessionManager {
-  constructor(apiKey) {
-    this.apiKey = apiKey
+  constructor(clientSecret, model = REALTIME_MODEL) {
+    this.clientSecret = clientSecret
+    this.model = model || REALTIME_MODEL
     this.ws = null
     this.isConnected = false
     this.pendingText = ''
@@ -52,9 +52,10 @@ class RealtimeSessionManager {
   }
 
   _openSocket() {
-    return new WebSocket(REALTIME_URL, {
+    const realtimeUrl = `wss://api.openai.com/v1/realtime?model=${encodeURIComponent(this.model)}`
+    return new WebSocket(realtimeUrl, {
       headers: {
-        Authorization: `Bearer ${this.apiKey}`
+        Authorization: `Bearer ${this.clientSecret}`
       }
     })
   }
@@ -81,7 +82,7 @@ class RealtimeSessionManager {
           type: 'session.update',
           session: {
             type: 'realtime',
-            model: REALTIME_MODEL,
+            model: this.model,
             output_modalities: ['text'],
             audio: {
               input: {
@@ -115,7 +116,7 @@ class RealtimeSessionManager {
           settled = true
           this.ws = ws
           this.isConnected = true
-          console.log('OpenAI Realtime session ready (gpt-realtime-2)')
+          console.log(`OpenAI Realtime session ready (${this.model})`)
           resolve()
         }
 

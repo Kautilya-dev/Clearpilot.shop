@@ -676,10 +676,13 @@ function registerIpcHandlers() {
   }
 
   async function startSingleSession(interviewId, source, instructions, isRetry = false) {
-    const apiKey = settingsStore.getAll().openai?.apiKey
-    if (!apiKey) return { success: false, error: 'OpenAI API key not set. Add it in Settings.' }
+    const token = authStore.getCachedToken()
+    if (!token) return { success: false, error: 'Not signed in' }
     try {
-      const manager = new RealtimeSessionManager(apiKey)
+      // The backend mints a short-lived Realtime client secret with the server-side
+      // OpenAI key. The desktop app never stores or receives that long-lived key.
+      const realtime = await apiClient.mintRealtimeToken(token, interviewId, source)
+      const manager = new RealtimeSessionManager(realtime.client_secret, realtime.model)
       manager.setQuestionCallback((text) => {
         mainWindow?.webContents.send('listening:question', { source, text })
       })
