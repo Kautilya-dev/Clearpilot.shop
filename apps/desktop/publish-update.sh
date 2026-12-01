@@ -4,7 +4,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
-REPO="${CLEARPILOT_UPDATE_REPO:-https://github.com/kkollu99-ux/cleapilot.exe.git}"
+REPO="${CLEARPILOT_UPDATE_REPO:-git@github.com:kkollu99-ux/cleapilot.exe.git}"
 VERSION="$(node -p "require('./package.json').version")"
 FILE="ClearPilot Setup ${VERSION}.exe"
 
