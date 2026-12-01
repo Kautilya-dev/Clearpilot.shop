@@ -8,15 +8,39 @@
  * Prompter sessions, and the auto-update version check/download).
  */
 
-const BASE_URL = process.env.CLEARPILOT_API_BASE_URL || 'https://clearpilot.shop'
+const BASE_URL =
+  process.env.CLEARPILOT_API_BASE_URL || 'https://clearpilot-api-production.up.railway.app'
 
-async function parseErrorDetail(res) {
+let onSessionRejected = null
+
+function setSessionRejectedHandler(handler) {
+  onSessionRejected = handler
+}
+
+async function parseErrorDetail(res, notifySessionRejected = true) {
   try {
     const data = await res.json()
+    if (notifySessionRejected && res.status === 401 && onSessionRejected) onSessionRejected()
     return data.detail || `Request failed (${res.status})`
   } catch {
     return `Request failed (${res.status})`
   }
+}
+
+async function twoFactorRequired() {
+  const res = await fetch(`${BASE_URL}/api/auth/2fa-required`)
+  if (!res.ok) throw new Error(await parseErrorDetail(res, false))
+  return (await res.json()).required
+}
+
+async function verifyTwoFactor(code) {
+  const res = await fetch(`${BASE_URL}/api/auth/2fa`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code })
+  })
+  if (!res.ok) throw new Error(await parseErrorDetail(res, false))
+  return (await res.json()).access_token
 }
 
 // Exchanges the one-time code from the local callback server (minted by the browser right
@@ -341,6 +365,9 @@ async function askQuestion(token, interviewId, question, onEvent) {
 
 module.exports = {
   BASE_URL,
+  setSessionRejectedHandler,
+  twoFactorRequired,
+  verifyTwoFactor,
   desktopExchange,
   getCurrentUser,
   getAdminUsers,

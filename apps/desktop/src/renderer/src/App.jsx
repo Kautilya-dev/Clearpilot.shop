@@ -1,6 +1,6 @@
 /* ABOUT THIS FILE
 Root React component for the desktop renderer (mounted by main.jsx). Owns top-level
-navigation state (`screen`) and renders one of: loading, login, or the post-login shell
+navigation state (`screen`) and renders one of: loading, Authenticator unlock, login, or the post-login shell
 (TitleBar + Sidebar + whichever screen is active - picker/history/settings/admin/workspace).
 
 Linked from:
@@ -138,10 +138,13 @@ function Sidebar({ user, activeScreen, onNavigate, onLogout, collapsed, onToggle
 }
 
 export default function App() {
-  const [screen, setScreen] = useState('loading') // loading | login | picker | history | settings | admin | workspace
+  const [screen, setScreen] = useState('loading') // loading | unlock | login | picker | history | settings | admin | workspace
   const [user, setUser] = useState(null)
   const [waiting, setWaiting] = useState(false)
   const [error, setError] = useState('')
+  const [code, setCode] = useState('')
+  const [verifying, setVerifying] = useState(false)
+  const [twoFactorRequired, setTwoFactorRequired] = useState(false)
   const [selectedInterview, setSelectedInterview] = useState(null)
   const [focusMode, setFocusMode] = useState(false)
   // Session-only, not persisted - resets to expanded on every app launch. If the user wants
@@ -154,7 +157,11 @@ export default function App() {
       if (res.success) {
         setUser(res.user)
         setScreen('picker')
+      } else if (res.needsCode) {
+        setTwoFactorRequired(true)
+        setScreen('unlock')
       } else {
+        setError(res.error || '')
         setScreen('login')
       }
     })
@@ -169,7 +176,19 @@ export default function App() {
       setWaiting(false)
       setError(message || 'Sign-in failed')
     })
-    return () => window.clearpilot.offAuthEvents()
+    window.clearpilot.onLocked((details) => {
+      setUser(null)
+      setSelectedInterview(null)
+      setFocusMode(false)
+      setCode('')
+      setError('Session ended. Enter a new code.')
+      setTwoFactorRequired(Boolean(details?.needsCode))
+      setScreen(details?.needsCode ? 'unlock' : 'login')
+    })
+    return () => {
+      window.clearpilot.offAuthEvents()
+      window.clearpilot.offLocked()
+    }
   }, [])
 
   useEffect(() => {
@@ -184,11 +203,29 @@ export default function App() {
     window.clearpilot.openBrowserSignIn()
   }
 
+  async function handleVerifyCode(event) {
+    event.preventDefault()
+    if (code.length !== 6 || verifying) return
+    setVerifying(true)
+    setError('')
+    const res = await window.clearpilot.verifyCode(code)
+    setVerifying(false)
+    if (res.success) {
+      setUser(res.user)
+      setCode('')
+      setScreen('picker')
+      return
+    }
+    setError(res.error || 'Could not verify the code')
+    setCode('')
+  }
+
   async function handleLogout() {
-    await window.clearpilot.logout()
+    const res = await window.clearpilot.logout()
     setUser(null)
     setSelectedInterview(null)
-    setScreen('login')
+    setCode('')
+    setScreen(res.needsCode || twoFactorRequired ? 'unlock' : 'login')
   }
 
   function handleNavigate(key) {
@@ -208,6 +245,41 @@ export default function App() {
         <TitleBar />
         <div className="flex-1 flex items-center justify-center bg-white">
           <p className="text-gray-400 text-sm">Loading...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (screen === 'unlock') {
+    return (
+      <div className="h-screen flex flex-col overflow-hidden font-sans">
+        <TitleBar />
+        <div className="flex-1 flex items-center justify-center bg-white">
+          <form onSubmit={handleVerifyCode} className="w-80 text-center">
+            <h1 className="text-lg font-semibold mb-2 flex items-center justify-center gap-2">
+              <Shield className="text-purple-600 w-5 h-5" />ClearPilot
+            </h1>
+            <p className="text-sm text-gray-500 mb-5">Enter the 6-digit code from your Authenticator app.</p>
+            <input
+              autoFocus
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              value={code}
+              onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+              className="w-full border border-gray-300 rounded-lg px-3 py-3 text-center text-xl tracking-[0.35em] font-mono focus:outline-none focus:ring-2 focus:ring-purple-500"
+              aria-label="Authenticator code"
+            />
+            {error && <p className="text-xs text-red-600 mt-3">{error}</p>}
+            <button
+              type="submit"
+              disabled={code.length !== 6 || verifying}
+              className="w-full mt-4 bg-purple-600 text-white rounded-lg px-3 py-2.5 text-sm disabled:opacity-60"
+            >
+              {verifying ? 'Checking...' : 'Unlock'}
+            </button>
+          </form>
         </div>
       </div>
     )

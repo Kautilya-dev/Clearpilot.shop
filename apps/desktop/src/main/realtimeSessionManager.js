@@ -16,8 +16,8 @@ const WebSocket = require('ws')
 const REALTIME_MODEL = 'gpt-realtime-2.1'
 
 class RealtimeSessionManager {
-  constructor(clientSecret, model = REALTIME_MODEL) {
-    this.clientSecret = clientSecret
+  constructor(apiKey, model = REALTIME_MODEL) {
+    this.apiKey = apiKey
     this.model = model || REALTIME_MODEL
     this.ws = null
     this.isConnected = false
@@ -55,7 +55,7 @@ class RealtimeSessionManager {
     const realtimeUrl = `wss://api.openai.com/v1/realtime?model=${encodeURIComponent(this.model)}`
     return new WebSocket(realtimeUrl, {
       headers: {
-        Authorization: `Bearer ${this.clientSecret}`
+        Authorization: `Bearer ${this.apiKey}`
       }
     })
   }

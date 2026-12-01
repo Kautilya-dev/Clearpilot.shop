@@ -22,6 +22,7 @@ const RealtimeSessionManager = require('./realtimeSessionManager')
 let mainWindow = null
 let stealth = null
 let callbackServer = null
+let twoFactorEnabled = false
 
 // One RealtimeSessionManager per device, started/stopped independently via the
 // listening:* IPC handlers below. speakerSession is shared by Copilot's standalone
@@ -167,9 +168,31 @@ function registerIpcHandlers() {
     startBrowserSignIn()
   })
 
-  // Called on app startup to decide which screen to show first - recovers and validates
-  // a stored token if one exists, rather than always forcing a fresh sign-in.
+  // Authenticator mode intentionally keeps its session in memory so every app launch asks
+  // for a fresh code. Browser sign-in retains its encrypted persisted-session behavior.
   ipcMain.handle('auth:getCurrentUser', async () => {
+    try {
+      twoFactorEnabled = await apiClient.twoFactorRequired()
+    } catch (error) {
+      return { success: false, error: error.message }
+    }
+
+    if (twoFactorEnabled) {
+      const token = authStore.getCachedToken()
+      if (!token) {
+        authStore.clearStoredToken()
+        return { success: false, needsCode: true }
+      }
+      try {
+        const user = await apiClient.getCurrentUser(token)
+        authStore.setSession(token, user)
+        return { success: true, user }
+      } catch {
+        authStore.clearStoredToken()
+        return { success: false, needsCode: true }
+      }
+    }
+
     if (authStore.getCachedUser()) {
       return { success: true, user: authStore.getCachedUser() }
     }
@@ -187,9 +210,20 @@ function registerIpcHandlers() {
     }
   })
 
+  ipcMain.handle('auth:verifyCode', async (event, { code }) => {
+    try {
+      const token = await apiClient.verifyTwoFactor(code)
+      const user = await apiClient.getCurrentUser(token)
+      authStore.setSession(token, user)
+      return { success: true, user }
+    } catch (error) {
+      return { success: false, error: error.message }
+    }
+  })
+
   ipcMain.handle('auth:logout', async () => {
     authStore.clearStoredToken()
-    return { success: true }
+    return { success: true, needsCode: twoFactorEnabled }
   })
 
   // Unlike auth:getCurrentUser above, this always hits the network - that one returns
@@ -676,13 +710,10 @@ function registerIpcHandlers() {
   }
 
   async function startSingleSession(interviewId, source, instructions, isRetry = false) {
-    const token = authStore.getCachedToken()
-    if (!token) return { success: false, error: 'Not signed in' }
+    const apiKey = settingsStore.getAll().openai?.apiKey
+    if (!apiKey) return { success: false, error: 'OpenAI API key not set. Add it in Settings.' }
     try {
-      // The backend mints a short-lived Realtime client secret with the server-side
-      // OpenAI key. The desktop app never stores or receives that long-lived key.
-      const realtime = await apiClient.mintRealtimeToken(token, interviewId, source)
-      const manager = new RealtimeSessionManager(realtime.client_secret, realtime.model)
+      const manager = new RealtimeSessionManager(apiKey)
       manager.setQuestionCallback((text) => {
         mainWindow?.webContents.send('listening:question', { source, text })
       })
@@ -871,6 +902,10 @@ if (!gotLock) {
   })
 
   app.whenReady().then(() => {
+    apiClient.setSessionRejectedHandler(() => {
+      authStore.clearStoredToken()
+      mainWindow?.webContents.send('auth:locked', { needsCode: twoFactorEnabled })
+    })
     createWindow()
     registerIpcHandlers()
   })

@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('clearpilot', {
 
   openBrowserSignIn: () => ipcRenderer.invoke('auth:openBrowserSignIn'),
   getCurrentUser: () => ipcRenderer.invoke('auth:getCurrentUser'),
+  verifyCode: (code) => ipcRenderer.invoke('auth:verifyCode', { code }),
   refreshCurrentUser: () => ipcRenderer.invoke('auth:refreshCurrentUser'),
   logout: () => ipcRenderer.invoke('auth:logout'),
   onLoggedIn: (callback) => {
@@ -27,6 +28,10 @@ contextBridge.exposeInMainWorld('clearpilot', {
     ipcRenderer.removeAllListeners('auth:loggedIn')
     ipcRenderer.removeAllListeners('auth:loginFailed')
   },
+  onLocked: (callback) => {
+    ipcRenderer.on('auth:locked', (event, details) => callback(details))
+  },
+  offLocked: () => ipcRenderer.removeAllListeners('auth:locked'),
 
   updateProfile: (displayName) => ipcRenderer.invoke('profile:update', { displayName }),
   updatePreferences: (answerFormatMode, answerLength) =>

@@ -5,6 +5,7 @@ const path = require('path')
 const DEFAULTS = {
   window: { opacity: 1, alwaysOnTop: false },
   behavior: { stealthMode: false },
+  openai: { apiKey: '' },
   styles: {
     overallBg: '#ffffff',
     questionBg: '#7c3aed',
@@ -30,21 +31,18 @@ function load() {
   try {
     const raw = fs.readFileSync(settingsFilePath(), 'utf-8').replace(/^﻿/, '')
     const stored = JSON.parse(raw)
-    const hadLegacyOpenAiKey = Object.prototype.hasOwnProperty.call(stored, 'openai')
-    delete stored.openai
     cached = {
       window: { ...DEFAULTS.window, ...stored.window },
       behavior: { ...DEFAULTS.behavior, ...stored.behavior },
+      openai: { ...DEFAULTS.openai, ...stored.openai },
       styles: { ...DEFAULTS.styles, ...stored.styles }
-    }
-    if (hadLegacyOpenAiKey) {
-      try { fs.writeFileSync(settingsFilePath(), JSON.stringify(cached, null, 2), 'utf-8') } catch { /* best effort cleanup */ }
     }
   } catch {
     cached = {
       ...DEFAULTS,
       window: { ...DEFAULTS.window },
       behavior: { ...DEFAULTS.behavior },
+      openai: { ...DEFAULTS.openai },
       styles: { ...DEFAULTS.styles }
     }
   }
@@ -61,6 +59,7 @@ function save(updates) {
   cached = {
     window: { ...current.window, ...updates.window },
     behavior: { ...current.behavior, ...updates.behavior },
+    openai: { ...current.openai, ...updates.openai },
     styles: { ...current.styles, ...updates.styles }
   }
   fs.writeFileSync(settingsFilePath(), JSON.stringify(cached, null, 2), 'utf-8')
