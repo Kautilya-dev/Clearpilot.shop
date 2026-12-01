@@ -8,6 +8,11 @@ REPO="${CLEARPILOT_UPDATE_REPO:-git@github.com:kkollu99-ux/cleapilot.exe.git}"
 VERSION="$(node -p "require('./package.json').version")"
 FILE="ClearPilot Setup ${VERSION}.exe"
 
+# Git Bash/WSL on Windows may not see the SSH key managed by Windows OpenSSH.
+if [ -x /mnt/c/Windows/System32/OpenSSH/ssh.exe ]; then
+  export GIT_SSH_COMMAND=/mnt/c/Windows/System32/OpenSSH/ssh.exe
+fi
+
 [ -f "dist/${FILE}" ] || { echo "dist/${FILE} not found - build first"; exit 1; }
 
 WORK="$(mktemp -d)"
